@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>SayItLive</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Pacifico&family=Bebas+Neue&family=Dancing+Script:wght@700&family=Press+Start+2P&family=Raleway:wght@700&family=Playfair+Display:wght@700&family=Special+Elite&family=Righteous&display=swap"
+    rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: #1a1a2e;
+      font-family: 'Raleway', sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      color: #fff;
+    }
+
+    /* ---- HEADER ---- */
+    #header {
+      background: #12122a;
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px solid #2a2a5a;
+      flex-shrink: 0;
+      z-index: 10;
+    }
+
+    #header h1 {
+      font-size: 16px;
+      font-family: 'Bebas Neue', sans-serif;
+      letter-spacing: 3px;
+      color: #c084fc;
+    }
+
+    #fullscreen-btn {
+      background: linear-gradient(135deg, #7c3aed, #c084fc);
+      border: none;
+      color: #fff;
+      padding: 8px 18px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: 1px;
+      transition: transform 0.15s, opacity 0.15s;
+    }
+
+    #fullscreen-btn:hover {
+      transform: scale(1.04);
+      opacity: 0.9;
+    }
+
+    /* ---- BLACKBOARD ---- */
+    #board-area {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      overflow: hidden;
+    }
+
+    #blackboard {
+      width: 100%;
+      max-width: 860px;
+      height: 100%;
+      border-radius: 12px;
+      border: 6px solid #3b2a1a;
+      box-shadow: 0 0 0 3px #5a3a1a, inset 0 0 60px rgba(0, 0, 0, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      background: #1a3a1a;
+      cursor: text;
+    }
+
+    #board-texture {
+      position: absolute;
+      inset: 0;
+      background-image: repeating-linear-gradient(0deg, transparent, transparent 28px, rgba(255, 255, 255, 0.015) 28px, rgba(255, 255, 255, 0.015) 29px);
+      pointer-events: none;
+    }
+
+    /* chalk-dust corners */
+    #blackboard::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse at 0% 0%, rgba(255, 255, 255, 0.04) 0%, transparent 50%),
+        radial-gradient(ellipse at 100% 100%, rgba(255, 255, 255, 0.04) 0%, transparent 50%);
+      pointer-events: none;
+      border-radius: 6px;
+    }
+
+    #text-display {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      padding: 20px 30px;
+      text-align: center;
+      word-break: break-word;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    #text-input {
+      position: absolute;
+      opacity: 0;
+      width: 1px;
+      height: 1px;
+      pointer-events: none;
+    }
+
+    #cursor {
+      display: inline-block;
+      width: 3px;
+      background: currentColor;
+      vertical-align: middle;
+      animation: blink-cursor 0.9s step-end infinite;
+      opacity: 0.7;
+    }
+
+    @keyframes blink-cursor {
+
+      0%,
+      100% {
+        opacity: 0.7
+      }
+
+      50% {
+        opacity: 0
+      }
+    }
+
+    /* ---- ANIMATIONS ---- */
+    @keyframes blink-text {
+
+      0%,
+      49% {
+        opacity: 1
+      }
+
+      50%,
+      100% {
+        opacity: 0
+      }
+    }
+
+    @keyframes zoom-pulse {
+
+      0%,
+      100% {
+        transform: scale(1)
+      }
+
+      50% {
+        transform: scale(1.08)
+      }
+    }
+
+    @keyframes fire-flicker {
+      0% {
+        filter: hue-rotate(0deg) brightness(1)
+      }
+
+      50% {
+        filter: hue-rotate(20deg) brightness(1.2)
+      }
+
+      100% {
+        filter: hue-rotate(-10deg) brightness(0.95)
+      }
+    }
+
+    .anim-blink {
+      animation: blink-text 0.8s step-end infinite;
+    }
+
+    .anim-pulse {
+      animation: zoom-pulse 1.5s ease-in-out infinite;
+    }
+
+    .anim-fire {
+      animation: fire-flicker 0.3s ease-in-out infinite;
+    }
+
+    /* scrolling handled via JS translateX */
+    /* wave handled via JS per-letter span */
+
+    /* ---- TOOLBAR ---- */
+    #toolbar {
+      background: #12122a;
+      border-top: 2px solid #2a2a5a;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      flex-shrink: 0;
+      scrollbar-width: none;
+    }
+
+    #toolbar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .tool-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .tool-label {
+      font-size: 9px;
+      color: #888;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .tool-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .divider {
+      width: 1px;
+      height: 50px;
+      background: #2a2a5a;
+      flex-shrink: 0;
+      margin: 0 4px;
+    }
+
+    /* Color dots */
+    .color-dot {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.15s, border-color 0.15s;
+      position: relative;
+    }
+
+    .color-dot:hover {
+      transform: scale(1.15);
+    }
+
+    .color-dot.active {
+      border-color: #fff;
+      transform: scale(1.1);
+    }
+
+    .color-dot.custom-color {
+      background: conic-gradient(red, orange, yellow, green, blue, violet, red);
+      font-size: 0;
+    }
+
+    /* Color picker hidden input */
+    .color-picker-input {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      border-radius: 50%;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Font buttons */
+    .font-btn {
+      background: #1e1e3f;
+      border: 1.5px solid #2a2a5a;
+      color: #e0d8ff;
+      padding: 5px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+
+    .font-btn:hover {
+      border-color: #7c3aed;
+      background: #25254a;
+    }
+
+    .font-btn.active {
+      border-color: #c084fc;
+      background: #2d1a5e;
+      color: #fff;
+    }
+
+    /* Anim buttons */
+    .anim-btn {
+      background: #1e1e3f;
+      border: 1.5px solid #2a2a5a;
+      color: #e0d8ff;
+      padding: 5px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 11px;
+      transition: all 0.15s;
+      white-space: nowrap;
+      letter-spacing: 0.5px;
+    }
+
+    .anim-btn:hover {
+      border-color: #7c3aed;
+      background: #25254a;
+    }
+
+    .anim-btn.active {
+      border-color: #f472b6;
+      background: #3d1040;
+      color: #f9a8d4;
+    }
+
+    /* Language buttons */
+    .lang-btn {
+      background: #1e1e3f;
+      border: 1.5px solid #2a2a5a;
+      color: #e0d8ff;
+      padding: 5px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 11px;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+
+    .lang-btn:hover {
+      border-color: #7c3aed;
+    }
+
+    .lang-btn.active {
+      border-color: #34d399;
+      background: #0a2a1f;
+      color: #6ee7b7;
+    }
+
+    /* Font size */
+    #font-size-display {
+      font-size: 12px;
+      color: #c084fc;
+      min-width: 28px;
+      text-align: center;
+      font-weight: 700;
+    }
+
+    .size-btn {
+      background: #1e1e3f;
+      border: 1.5px solid #2a2a5a;
+      color: #e0d8ff;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s;
+      flex-shrink: 0;
+    }
+
+    .size-btn:hover {
+      border-color: #7c3aed;
+      background: #25254a;
+    }
+
+    /* ---- FULLSCREEN OVERLAY ---- */
+    #fullscreen-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    #fullscreen-overlay.active {
+      display: flex;
+    }
+
+    #fs-text {
+      width: 100%;
+      text-align: center;
+      padding: 30px;
+      word-break: break-word;
+      white-space: nowrap;
+    }
+
+    #fs-close {
+      position: fixed;
+      top: 16px;
+      right: 20px;
+      background: rgba(0, 0, 0, 0.5);
+      border: 1.5px solid rgba(255, 255, 255, 0.3);
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 12px;
+      cursor: pointer;
+      z-index: 10000;
+      letter-spacing: 1px;
+    }
+
+    /* hint text */
+    #hint {
+      position: absolute;
+      color: rgba(255, 255, 255, 0.2);
+      font-size: 15px;
+      pointer-events: none;
+      letter-spacing: 1px;
+      font-family: 'Special Elite', serif;
+      z-index: 3;
+    }
+
+    @media (max-width: 600px) {
+      #header h1 {
+        font-size: 13px;
+      }
+
+      #fullscreen-btn {
+        padding: 7px 13px;
+        font-size: 12px;
+      }
+
+      .font-btn,
+      .anim-btn,
+      .lang-btn {
+        font-size: 10px;
+        padding: 4px 7px;
+      }
+
+      .color-dot {
+        width: 22px;
+        height: 22px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- HEADER -->
+  <div id="header">
+    <h1>&#9733; SayItLive</h1>
+    <button id="fullscreen-btn" onclick="showFullscreen()">&#9654; DISPLAY</button>
+  </div>
+
+  <!-- BOARD -->
+  <div id="board-area">
+    <div id="blackboard" onclick="focusInput()">
+      <div id="board-texture"></div>
+      <span id="hint">Click here and start typing...</span>
+      <div id="text-display"><span id="cursor"></span></div>
+      <input id="text-input" type="text" autocomplete="off" />
+    </div>
+  </div>
+
+  <!-- TOOLBAR -->
+  <div id="toolbar">
+
+    <!-- TEXT COLOR -->
+    <div class="tool-section">
+      <div class="tool-label">Text Color</div>
+      <div class="tool-row" id="text-colors">
+        <div class="color-dot active" style="background:#ffffff" data-color="#ffffff" onclick="setTextColor(this)">
+        </div>
+        <div class="color-dot" style="background:#facc15" data-color="#facc15" onclick="setTextColor(this)"></div>
+        <div class="color-dot" style="background:#f472b6" data-color="#f472b6" onclick="setTextColor(this)"></div>
+        <div class="color-dot" style="background:#34d399" data-color="#34d399" onclick="setTextColor(this)"></div>
+        <div class="color-dot" style="background:#60a5fa" data-color="#60a5fa" onclick="setTextColor(this)"></div>
+        <div class="color-dot" style="background:#fb7185" data-color="#fb7185" onclick="setTextColor(this)"></div>
+        <div class="color-dot custom-color" title="Custom color">
+          <input class="color-picker-input" type="color" value="#ffffff" oninput="setTextColorCustom(this.value)" />
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- BG COLOR -->
+    <div class="tool-section">
+      <div class="tool-label">Background</div>
+      <div class="tool-row" id="bg-colors">
+        <div class="color-dot active" style="background:#1a3a1a" data-color="#1a3a1a" onclick="setBgColor(this)"></div>
+        <div class="color-dot" style="background:#0f0f0f" data-color="#0f0f0f" onclick="setBgColor(this)"></div>
+        <div class="color-dot" style="background:#1a1a3e" data-color="#1a1a3e" onclick="setBgColor(this)"></div>
+        <div class="color-dot" style="background:#3b0a0a" data-color="#3b0a0a" onclick="setBgColor(this)"></div>
+        <div class="color-dot" style="background:#f0f0f0" data-color="#f0f0f0" onclick="setBgColor(this)"></div>
+        <div class="color-dot" style="background:#0a1628" data-color="#0a1628" onclick="setBgColor(this)"></div>
+        <div class="color-dot custom-color" title="Custom color">
+          <input class="color-picker-input" type="color" value="#1a3a1a" oninput="setBgColorCustom(this.value)" />
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- FONT -->
+    <div class="tool-section">
+      <div class="tool-label">Font</div>
+      <div class="tool-row" id="fonts">
+        <button class="font-btn active" style="font-family:'Special Elite',serif" data-font="'Special Elite', serif"
+          onclick="setFont(this)">Chalk</button>
+        <button class="font-btn" style="font-family:'Pacifico',cursive" data-font="'Pacifico', cursive"
+          onclick="setFont(this)">Pacifico</button>
+        <button class="font-btn" style="font-family:'Bebas Neue',sans-serif" data-font="'Bebas Neue', sans-serif"
+          onclick="setFont(this)">BEBAS</button>
+        <button class="font-btn" style="font-family:'Dancing Script',cursive" data-font="'Dancing Script', cursive"
+          onclick="setFont(this)">Script</button>
+        <button class="font-btn" style="font-family:'Press Start 2P',monospace" data-font="'Press Start 2P', monospace"
+          onclick="setFont(this)">8Bit</button>
+        <button class="font-btn" style="font-family:'Playfair Display',serif" data-font="'Playfair Display', serif"
+          onclick="setFont(this)">Playfair</button>
+        <button class="font-btn" style="font-family:'Righteous',cursive" data-font="'Righteous', cursive"
+          onclick="setFont(this)">Righteous</button>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- SIZE -->
+    <div class="tool-section">
+      <div class="tool-label">Size</div>
+      <div class="tool-row">
+        <button class="size-btn" onclick="changeSize(-4)">−</button>
+        <div id="font-size-display">48</div>
+        <button class="size-btn" onclick="changeSize(4)">+</button>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ANIMATION -->
+    <div class="tool-section">
+      <div class="tool-label">Animation</div>
+      <div class="tool-row" id="anims">
+        <button class="anim-btn active" data-anim="static" onclick="setAnim(this)">&#9646; Static</button>
+        <button class="anim-btn" data-anim="scroll" onclick="setAnim(this)">&#8594; Scroll</button>
+        <button class="anim-btn" data-anim="blink" onclick="setAnim(this)">&#9632; Blink</button>
+        <button class="anim-btn" data-anim="wave" onclick="setAnim(this)">&#126; Wave</button>
+        <button class="anim-btn" data-anim="pulse" onclick="setAnim(this)">&#9673; Pulse</button>
+        <button class="anim-btn" data-anim="rainbow" onclick="setAnim(this)">&#9733; Rainbow</button>
+        <button class="anim-btn" data-anim="fire" onclick="setAnim(this)">&#9729; Fire</button>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- LANGUAGE -->
+    <div class="tool-section">
+      <div class="tool-label">Language</div>
+      <div class="tool-row" id="langs">
+        <button class="lang-btn active" data-lang="en" onclick="setLang(this)">EN</button>
+        <button class="lang-btn" data-lang="hi" onclick="setLang(this)">हि</button>
+        <button class="lang-btn" data-lang="ar" onclick="setLang(this)">ع</button>
+        <button class="lang-btn" data-lang="ja" onclick="setLang(this)">日</button>
+        <button class="lang-btn" data-lang="ko" onclick="setLang(this)">한</button>
+        <button class="lang-btn" data-lang="zh" onclick="setLang(this)">中</button>
+        <button class="lang-btn" data-lang="es" onclick="setLang(this)">ES</button>
+        <button class="lang-btn" data-lang="ru" onclick="setLang(this)">Ру</button>
+        <button class="lang-btn" data-lang="ge" onclick="setLang(this)">DE</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- FULLSCREEN OVERLAY -->
+  <div id="fullscreen-overlay">
+    <button id="fs-close" onclick="hideFullscreen()">✕ EXIT</button>
+    <div id="fs-text"></div>
+  </div>
+
+  <script>
+    const display = document.getElementById('text-display');
+    const input = document.getElementById('text-input');
+    const hint = document.getElementById('hint');
+    const board = document.getElementById('blackboard');
+    const fsOverlay = document.getElementById('fullscreen-overlay');
+    const fsText = document.getElementById('fs-text');
+    const cursor = document.getElementById('cursor');
+
+    let state = {
+      text: '',
+      textColor: '#ffffff',
+      bgColor: '#1a3a1a',
+      font: "'Special Elite', serif",
+      fontSize: 48,
+      anim: 'static',
+      lang: 'en'
+    };
+
+    let scrollPos = 0, scrollRAF = null, rainbowRAF = null, waveRAF = null;
+
+    const langPlaceholders = {
+      en: 'Click here and start typing...',
+      hi: 'यहाँ क्लिक करें और टाइप करें...',
+      ar: 'انقر هنا وابدأ الكتابة...',
+      ja: 'ここをクリックして入力...',
+      ko: '여기를 클릭하고 입력하세요...',
+      zh: '点击这里开始输入...',
+      es: 'Haz clic aquí y escribe...',
+      ru: 'Нажмите сюда и начните вводить...'
+    };
+
+    const langDir = { ar: 'rtl' };
+
+    function focusInput() {
+      input.focus();
+    }
+
+    input.addEventListener('input', () => {
+      state.text = input.value;
+      hint.style.display = state.text ? 'none' : 'block';
+      renderText();
+    });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Backspace' && input.value === '') {
+        state.text = '';
+        renderText();
+      }
+    });
+
+    function applyBoardStyle() {
+      board.style.background = state.bgColor;
+      display.style.color = state.textColor;
+      display.style.fontFamily = state.font;
+      display.style.fontSize = state.fontSize + 'px';
+      display.style.direction = langDir[state.lang] || 'ltr';
+      cursor.style.height = Math.round(state.fontSize * 0.85) + 'px';
+    }
+
+    function stopAllAnims() {
+      cancelAnimationFrame(scrollRAF);
+      cancelAnimationFrame(rainbowRAF);
+      cancelAnimationFrame(waveRAF);
+      scrollRAF = rainbowRAF = waveRAF = null;
+      display.style.transform = '';
+      display.classList.remove('anim-blink', 'anim-pulse', 'anim-fire');
+      display.style.whiteSpace = 'nowrap';
+      display.style.textShadow = '';
+    }
+
+    function renderText() {
+      stopAllAnims();
+      applyBoardStyle();
+
+      const txt = state.text || '';
+
+      if (state.anim === 'wave') {
+        renderWave(txt);
+      } else if (state.anim === 'rainbow') {
+        renderRainbow(txt);
+      } else if (state.anim === 'scroll') {
+        display.innerHTML = escapeHtml(txt) + '<span id="cursor"></span>';
+        reattachCursor();
+        display.style.whiteSpace = 'nowrap';
+        display.style.transform = 'translateX(0)';
+        startScroll();
+      } else {
+        display.innerHTML = escapeHtml(txt) + '<span id="cursor"></span>';
+        reattachCursor();
+        if (state.anim === 'blink') display.classList.add('anim-blink');
+        if (state.anim === 'pulse') display.classList.add('anim-pulse');
+        if (state.anim === 'fire') { display.classList.add('anim-fire'); applyFireStyle(); }
+        if (state.anim === 'static') display.style.textShadow = chalkShadow();
+      }
+    }
+
+    function chalkShadow() {
+      return '1px 1px 0 rgba(255,255,255,0.05), -1px -1px 0 rgba(255,255,255,0.03)';
+    }
+
+    function applyFireStyle() {
+      display.style.textShadow = `0 0 8px #ff4500, 0 0 20px #ff6600, 0 0 40px #ff0000`;
+    }
+
+    function reattachCursor() {
+      const c = document.getElementById('cursor');
+      if (!c) {
+        const nc = document.createElement('span');
+        nc.id = 'cursor';
+        nc.style.cssText = `display:inline-block;width:3px;background:currentColor;vertical-align:middle;animation:blink-cursor 0.9s step-end infinite;opacity:0.7;height:${Math.round(state.fontSize * 0.85)}px`;
+        display.appendChild(nc);
+      } else {
+        c.style.height = Math.round(state.fontSize * 0.85) + 'px';
+      }
+    }
+
+    function escapeHtml(s) {
+      return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    /* SCROLL */
+    function startScroll() {
+      const speed = 1.5;
+      const textWidth = display.scrollWidth;
+      const boardWidth = board.offsetWidth;
+      if (textWidth <= boardWidth) return;
+      scrollPos = boardWidth;
+      function step() {
+        scrollPos -= speed;
+        if (scrollPos < -textWidth) scrollPos = boardWidth;
+        display.style.transform = `translateX(${scrollPos}px)`;
+        display.style.textAlign = 'left';
+        display.style.paddingLeft = '0';
+        scrollRAF = requestAnimationFrame(step);
+      }
+      scrollRAF = requestAnimationFrame(step);
+    }
+
+    /* WAVE */
+    function renderWave(txt) {
+      if (!txt) { display.innerHTML = '<span id="cursor"></span>'; reattachCursor(); return; }
+      let html = '';
+      for (let i = 0; i < txt.length; i++) {
+        html += `<span class="wave-char" style="display:inline-block;transition:transform 0.1s;">${escapeHtml(txt[i]) || '&nbsp;'}</span>`;
+      }
+      html += '<span id="cursor"></span>';
+      display.innerHTML = html;
+      reattachCursor();
+      const chars = display.querySelectorAll('.wave-char');
+      let t = 0;
+      function animWave() {
+        t += 0.08;
+        chars.forEach((c, i) => {
+          c.style.transform = `translateY(${Math.sin(t + i * 0.5) * 12}px)`;
+        });
+        waveRAF = requestAnimationFrame(animWave);
+      }
+      waveRAF = requestAnimationFrame(animWave);
+    }
+
+    /* RAINBOW */
+    const rainbowHues = [0, 30, 60, 120, 180, 240, 270, 300];
+    function renderRainbow(txt) {
+      if (!txt) { display.innerHTML = '<span id="cursor"></span>'; reattachCursor(); return; }
+      let html = '';
+      for (let i = 0; i < txt.length; i++) {
+        html += `<span class="rb-char" style="display:inline-block;">${escapeHtml(txt[i]) || '&nbsp;'}</span>`;
+      }
+      html += '<span id="cursor"></span>';
+      display.innerHTML = html;
+      reattachCursor();
+      const chars = display.querySelectorAll('.rb-char');
+      let offset = 0;
+      function animRainbow() {
+        offset += 2;
+        chars.forEach((c, i) => {
+          const hue = (offset + i * 30) % 360;
+          c.style.color = `hsl(${hue}, 100%, 65%)`;
+        });
+        rainbowRAF = requestAnimationFrame(animRainbow);
+      }
+      rainbowRAF = requestAnimationFrame(animRainbow);
+    }
+
+    /* CONTROLS */
+    function setTextColor(el) {
+      document.querySelectorAll('#text-colors .color-dot').forEach(d => d.classList.remove('active'));
+      el.classList.add('active');
+      state.textColor = el.dataset.color;
+      renderText();
+    }
+    function setTextColorCustom(val) {
+      state.textColor = val;
+      renderText();
+    }
+    function setBgColor(el) {
+      document.querySelectorAll('#bg-colors .color-dot').forEach(d => d.classList.remove('active'));
+      el.classList.add('active');
+      state.bgColor = el.dataset.color;
+      renderText();
+    }
+    function setBgColorCustom(val) {
+      state.bgColor = val;
+      renderText();
+    }
+    function setFont(el) {
+      document.querySelectorAll('#fonts .font-btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+      state.font = el.dataset.font;
+      renderText();
+    }
+    function changeSize(delta) {
+      state.fontSize = Math.min(120, Math.max(16, state.fontSize + delta));
+      document.getElementById('font-size-display').textContent = state.fontSize;
+      renderText();
+    }
+    function setAnim(el) {
+      document.querySelectorAll('#anims .anim-btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+      state.anim = el.dataset.anim;
+      renderText();
+    }
+    function setLang(el) {
+      document.querySelectorAll('#langs .lang-btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+      state.lang = el.dataset.lang;
+      hint.textContent = langPlaceholders[state.lang] || langPlaceholders.en;
+      display.style.direction = langDir[state.lang] || 'ltr';
+      renderText();
+    }
+
+    /* FULLSCREEN */
+    function showFullscreen() {
+      fsOverlay.style.background = state.bgColor;
+      fsText.style.color = state.textColor;
+      fsText.style.fontFamily = state.font;
+      fsText.style.direction = langDir[state.lang] || 'ltr';
+      fsText.textContent = state.text || 'Your message here';
+
+      const len = (state.text || '').length;
+      const baseSize = Math.min(200, Math.max(40, Math.round(window.innerWidth / Math.max(len, 4) * 1.6)));
+      fsText.style.fontSize = baseSize + 'px';
+      fsText.style.lineHeight = '1.2';
+      fsText.style.wordBreak = 'break-word';
+      fsText.style.whiteSpace = 'normal';
+
+      fsOverlay.classList.add('active');
+
+      // apply animation
+      fsText.className = '';
+      fsText.style.transform = '';
+      fsText.style.textShadow = '';
+      fsText.style.animation = '';
+
+      if (state.anim === 'blink') {
+        fsText.style.animation = 'blink-text 0.8s step-end infinite';
+      } else if (state.anim === 'pulse') {
+        fsText.style.animation = 'zoom-pulse 1.5s ease-in-out infinite';
+      } else if (state.anim === 'fire') {
+        fsText.style.textShadow = '0 0 8px #ff4500, 0 0 20px #ff6600, 0 0 40px #ff0000';
+        fsText.style.animation = 'fire-flicker 0.3s ease-in-out infinite';
+      } else if (state.anim === 'wave') {
+        renderFsWave();
+      } else if (state.anim === 'rainbow') {
+        renderFsRainbow();
+      } else if (state.anim === 'scroll') {
+        renderFsScroll(baseSize);
+      } else {
+        fsText.style.textShadow = '2px 2px 0 rgba(255,255,255,0.05)';
+      }
+
+      if (document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(() => { });
+      }
+    }
+
+    let fsScrollRAF = null, fsRainbowRAF = null, fsWaveRAF = null;
+    function stopFsAnims() {
+      cancelAnimationFrame(fsScrollRAF);
+      cancelAnimationFrame(fsRainbowRAF);
+      cancelAnimationFrame(fsWaveRAF);
+    }
+    function renderFsWave() {
+      const txt = state.text || '';
+      let html = '';
+      for (let i = 0; i < txt.length; i++) {
+        html += `<span class="fs-wave-char" style="display:inline-block;">${escapeHtml(txt[i]) || '&nbsp;'}</span>`;
+      }
+      fsText.innerHTML = html;
+      const chars = fsText.querySelectorAll('.fs-wave-char');
+      let t = 0;
+      function anim() {
+        t += 0.07;
+        chars.forEach((c, i) => { c.style.transform = `translateY(${Math.sin(t + i * 0.4) * 20}px)`; });
+        fsWaveRAF = requestAnimationFrame(anim);
+      }
+      fsWaveRAF = requestAnimationFrame(anim);
+    }
+    function renderFsRainbow() {
+      const txt = state.text || '';
+      let html = '';
+      for (let i = 0; i < txt.length; i++) {
+        html += `<span class="fs-rb-char" style="display:inline-block;">${escapeHtml(txt[i]) || '&nbsp;'}</span>`;
+      }
+      fsText.innerHTML = html;
+      const chars = fsText.querySelectorAll('.fs-rb-char');
+      let offset = 0;
+      function anim() {
+        offset += 2;
+        chars.forEach((c, i) => { c.style.color = `hsl(${(offset + i * 30) % 360},100%,65%)`; });
+        fsRainbowRAF = requestAnimationFrame(anim);
+      }
+      fsRainbowRAF = requestAnimationFrame(anim);
+    }
+    function renderFsScroll(baseSize) {
+      fsText.style.whiteSpace = 'nowrap';
+      fsText.style.display = 'block';
+      fsText.style.position = 'absolute';
+      let pos = window.innerWidth;
+      function anim() {
+        pos -= 3;
+        if (pos < -(fsText.scrollWidth)) pos = window.innerWidth;
+        fsText.style.transform = `translateX(${pos}px)`;
+        fsScrollRAF = requestAnimationFrame(anim);
+      }
+      fsScrollRAF = requestAnimationFrame(anim);
+    }
+
+    function hideFullscreen() {
+      fsOverlay.classList.remove('active');
+      stopFsAnims();
+      if (document.exitFullscreen) document.exitFullscreen().catch(() => { });
+    }
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && fsOverlay.classList.contains('active')) hideFullscreen();
+    });
+
+    // tap fullscreen to exit on mobile
+    fsOverlay.addEventListener('click', e => {
+      if (e.target === fsOverlay || e.target === fsText) hideFullscreen();
+    });
+
+    // init
+    applyBoardStyle();
+    focusInput();
+  </script>
+</body>
+
+</html>
